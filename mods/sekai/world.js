@@ -1,7 +1,7 @@
 import { div, image } from "gpui-kit";
 import { focused, layout, openOverlay, run, setShared, settings, spaces } from "herdr";
 
-import { sekaiAssetCatalog, sekaiAssetPath, sekaiFrames, sekaiWorldDefinition, validateSekaiWorld } from "./world-data.js";
+import { sekaiAssetCatalog, sekaiAssetPath, sekaiFrames, sekaiWorldDefinition, validateSekaiWorld, WEST_EXTENSION } from "./world-data.js";
 import { npcLabelFor } from "./npcs.js";
 
 const definition = validateSekaiWorld(sekaiWorldDefinition);
@@ -13,6 +13,7 @@ export const FLOOR = definition.floor;
 export const DAY_MS = 180000;
 const terrain = definition.objects.filter(o=>o.kind==="platform");
 const pondObj = terrain.find(o => o.id === "pond");
+const pondScale = (pondObj?.w ?? 130) / 130;
 const POND_BANDS = [
   [1, 10, 110, "#416f83", 0.30],
   [5, 11, 109, "#416f83", 0.30],
@@ -24,15 +25,15 @@ const POND_BANDS = [
   [21, 64, 48, "#224154", 0.42],
 ];
 export const POND = pondObj ? {
-  x: pondObj.x + 10,
-  x2: pondObj.x + pondObj.w - 10,
+  x: pondObj.x + 10*pondScale,
+  x2: pondObj.x + pondObj.w - 10*pondScale,
   y: pondObj.y + 1,
-  w: pondObj.w - 20,
-  stepX: pondObj.x + 56,
+  w: pondObj.w - 20*pondScale,
+  stepX: pondObj.x + 56*pondScale,
   shallowBottom: pondObj.y + 11,
   deepBottom: pondObj.y + 23,
   bottomAt: x => {
-    const lx = x - pondObj.x;
+    const lx = (x - pondObj.x) / pondScale;
     if (lx < 18) return pondObj.y + Math.round(3 + 8 * Math.sin(((lx - 9) / 9) * Math.PI / 2));
     if (lx < 54) return pondObj.y + 11;
     if (lx < 66) return pondObj.y + Math.round(11 + 12 * (0.5 - 0.5 * Math.cos(((lx - 53) / 13) * Math.PI)));
@@ -43,7 +44,7 @@ export const POND = pondObj ? {
 const decorations = definition.objects.filter(o=>o.kind==="decoration");
 const doors = decorations.filter(o=>o.frames);
 export const platforms = terrain.flatMap(o => o.id === "pond"
-  ? [[o.x, o.x + 10, o.y], [o.x + o.w - 10, o.x + o.w, o.y]]
+  ? [[o.x, o.x + 10*pondScale, o.y], [o.x + o.w - 10*pondScale, o.x + o.w, o.y]]
   : [[o.x, o.x + o.w, o.y]]);
 const gates = definition.objects.filter(o=>o.kind==="portal").map(o=>({...o,x:o.x+o.w/2,y:o.y+o.h}));
 const skyline = [[-35,210],[20,170],[66,156],[95,130],[111,137],[158,160],[187,145],[224,111],[253,101],[290,49],[326,18],[339,40],[353,50],[381,90],[399,96],[422,141],[468,157],[490,126],[516,104],[526,119],[546,131],[569,155],[610,171],[670,216]];
@@ -102,11 +103,10 @@ function find(node, id) {
 }
 
 export const world = {
-  near() {
-    const npc = this.nearAgentNpc?.() ?? null;
-    const portal = gates.find(g => Math.abs(g.x - this.x) <= 14 && Math.abs(g.y - this.y) <= 5) ?? null;
-    const chair = npc ? null : (this.nearChair?.() ?? null);
-    const candidates = [portal, npc, chair].filter(Boolean);
+  near(secondary = false) {
+    const portal = gates.find(g => (g.action === "fireplace") === secondary && Math.abs(g.x - this.x) <= 14 && Math.abs(g.y - this.y) <= 5) ?? null;
+    const other = secondary ? this.nearChair?.() : this.nearAgentNpc?.();
+    const candidates = [portal, other].filter(Boolean);
     if (!candidates.length) return null;
     return candidates.sort((a, b) => Math.abs((a.seatX ?? a.x) - this.x) - Math.abs((b.seatX ?? b.x) - this.x))[0];
   },
@@ -343,6 +343,7 @@ export const world = {
     };
     const sprite = (assetId, x, y, w, h) => clippedSprite(assetId, x-cameraX, y-cameraY, w, h);
     const near = this.near();
+    const nearSecondary = this.near(true);
     const now = Date.now();
     const sky = skyState(((now - (this.dayStart ?? now)) % DAY_MS) / DAY_MS);
     const skyBirds = computeSkyBirds(sky, now, bgWidth, this.killedBirds)
@@ -390,7 +391,7 @@ export const world = {
         .when(this.fireplaceOn !== false, el => el.children(Array.from({ length: 3 }, (_, i) => {
           const t = ((now / 3600 + i / 3) % 1);
           const size = 3 + t * 3;
-          return scene(566 + t * 9 + Math.sin(t * 6 + i) * 2 - size / 2, 169 - t * 23, size, size)
+          return scene(566 + WEST_EXTENSION + t * 9 + Math.sin(t * 6 + i) * 2 - size / 2, 169 - t * 23, size, size)
             .bg("#c9c5c6").opacity(Math.sin(t * Math.PI) * 0.25);
         })))
         .children(terrain.filter(o=>o.x+o.w >= cameraX && o.x <= cameraX+viewW/z && o.y+o.h >= cameraY && o.y <= cameraY+viewH/z).map(o => {
@@ -470,8 +471,8 @@ export const world = {
           const size = i % 3 === 0 ? 2 : 1;
           return scene(x,y,size,size).bg(i % 3 === 0 ? "#d9653d" : "#ffd18a").opacity(Math.sin(t * Math.PI) * 0.65);
         }))
-        .children(this.trail.map((p,i) => sprite(`character.hutao.dash.${this.facing < 0 ? "left" : "right"}.0`, p.x-10, p.y-30, 20, 30).opacity(0.45-i*0.1)))
-        .child(sprite(`character.hutao.${this.pose}.${this.facing < 0 ? "left" : "right"}.${Math.floor(this.pose === "idle" ? now / 300 : this.frame / 3) % sekaiFrames[this.pose]}`, this.x-10, this.y-30+(this.sittingChair ? 2 : 0), 20, 30))
+        .children(this.trail.map((p,i) => sprite(`character.hutao.dash.${this.facing < 0 ? "left" : "right"}.0`, p.x-9, p.y-27, 18, 27).opacity(0.45-i*0.1)))
+        .child(sprite(`character.hutao.${this.pose}.${this.facing < 0 ? "left" : "right"}.${Math.floor(this.pose === "idle" ? now / 300 : this.frame / 3) % sekaiFrames[this.pose]}`, this.x-9, this.y-27+(this.sittingChair ? 2 : 0), 18, 27))
         .when(this.swingTicks > 0, el => {
           const swingSide = (this.swingDir ?? this.facing) < 0 ? "left" : "right";
           const swingFrame = Math.min(3, Math.floor((8 - this.swingTicks) / 2));
@@ -482,7 +483,7 @@ export const world = {
           return el
             .children(POND_BANDS.map(([oy, ox, w, color, opacity], i) => {
               const nextY = POND_BANDS[i + 1]?.[0] ?? 24;
-              return scene(pondObj.x + ox, pondObj.y + oy, w, nextY - oy).bg(color).opacity(opacity);
+              return scene(pondObj.x + ox*pondScale, pondObj.y + oy, w*pondScale, nextY - oy).bg(color).opacity(opacity);
             }))
             .child(scene(POND.x, POND.y, POND.w, 1).bg("#9cc9c4").opacity(0.48))
             .child(scene(shimmerX, POND.y, 12, 1).bg("#e8fbff").opacity(0.65));
@@ -491,16 +492,19 @@ export const world = {
           const t = Math.max(0, Math.min(1, (now - p.startedAt) / p.duration));
           return scene(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size).bg(p.color).opacity(Math.max(0, 1 - t * 0.85));
         }))
+        .children(this.renderFishingWorld?.(scene, now) ?? [])
         .when(sky.night > 0.02, el => el.child(place(0,0,viewW,viewH).bg("#0f1838").opacity(sky.night * 0.16)))
         .when(sky.twilight > 0.02, el => el.child(place(0,0,viewW,viewH).bg("#ff8b4a").opacity(sky.twilight * 0.09)))
         .child(place(hudLeft,3,viewW - hudLeft - 4,12).flex().items_center().justify_between().text_size(3.8*scale)
           .child(plaque(div().text_color("#f4ead8").child(current?.name ?? "Mountain")).id("workspace-menu").cursor_pointer()
             .on_click((_e, cx) => { this.activate({ action: "spaces" }, cx); }))
-          .child(plaque(div().text_color("#dfd2be").child("← → move  ↑ jump  X dash  E use  I bag  T time"))))
+          .child(plaque(div().text_color("#dfd2be").child("← → move  ↑ jump  X dash  E interact  F use  I bag  T time"))))
         .child(this.renderHotbarHUD(place, scale))
-        .when(Boolean(near || this.sittingChair || this.message), el => el.child(place(0,Math.round(viewH*0.78),viewW,14).flex().justify_center().items_center().text_size(3.8*scale)
+        .when(Boolean(near || nearSecondary || this.sittingChair || this.message), el => el.child(place(0,Math.round(viewH*0.78),viewW,14).flex().justify_center().items_center().text_size(3.8*scale)
           .child(plaque(div().font_bold().text_color("#fff0c2")
-            .child(near ? (near.agent ? `E · ${npcLabelFor(near.agent)} (${near.agent.status ?? "agent"})` : `E · ${near.title}`) : this.sittingChair ? "E / MOVE · STAND UP" : this.message)))))
+            .child([near ? (near.agent ? `E · ${npcLabelFor(near.agent)} (${near.agent.status ?? "agent"})` : `E · ${near.title}`) : "", this.sittingChair ? "F / MOVE · STAND UP" : nearSecondary ? `F · ${nearSecondary.title}` : ""].filter(Boolean).join("    ") || this.message)))))
+        .children(this.renderFishingReward?.(sprite, now, scene, unit) ?? [])
+        .when(Boolean(this.fishing), el => el.child(this.renderFishingHUD(scene, unit, now)))
         .when(Boolean(this.stashUI), el => el.child(this.renderStashModal(viewW*scale, viewH*scale)))
         .when(Boolean(this.choosingSpace), el => {
           const allSpaces = spaces();

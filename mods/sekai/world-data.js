@@ -39,6 +39,7 @@ export const sekaiAssetCatalog = {
   "portal.command": { path: terrain+"command-block.png", size: [20,18], transparent: true },
   "portal.chest": { path: terrain+"storage-chest.png", size: [20,18], transparent: true },
   "item.blade": { path: terrain+"item-blade.png", size: [12,12], transparent: true },
+  "item.spear": { path: terrain+"item-spear.png", size: [12,12], transparent: true },
   "item.lantern": { path: terrain+"item-lantern.png", size: [12,12], transparent: true },
   "item.feather": { path: terrain+"item-feather.png", size: [12,12], transparent: true },
   "item.cloak": { path: terrain+"item-cloak.png", size: [12,12], transparent: true },
@@ -48,9 +49,9 @@ export const sekaiAssetCatalog = {
   "item.berry": { path: terrain+"item-berry.png", size: [12,12], transparent: true },
   "item.chocolate-raisin": { path: terrain+"item-chocolate-raisin.png", size: [12,12], transparent: true },
 };
-export const sekaiFrames = { idle: 1, run: 4, jump: 2, fall: 2, dash: 2 };
+export const sekaiFrames = { idle: 4, run: 4, jump: 2, fall: 2, dash: 2 };
 for (const [pose,count] of Object.entries(sekaiFrames)) for (const side of ["left","right"]) for (let frame=0;frame<count;frame++) {
-  sekaiAssetCatalog[`character.default.${pose}.${side}.${frame}`] = { path: `assets/characters/default/${pose}/${side}-${frame}.png`, size:[16,24], transparent:true };
+  for (const skin of ["default","hutao"]) sekaiAssetCatalog[`character.${skin}.${pose}.${side}.${frame}`] = { path: `assets/characters/${skin}/${pose}/${side}-${skin === "default" && pose === "idle" ? 0 : frame}.png`, size:skin === "default" ? [16,24] : [20,30], transparent:true };
 }
 
 for (const side of ["left","right"]) for (let frame=0;frame<4;frame++) {
@@ -65,7 +66,7 @@ for (const kind of ["bunny","frog","chicken"]) for (const side of ["left","right
 for (let variant=0;variant<3;variant++) for (const side of ["left","right"]) for (const frame of [0,1,"sit"]) {
   sekaiAssetCatalog[`npc.${variant}.${side}.${frame}`] = { path: `${terrain}npc-${variant}-${side}-${frame}.png`, size:[16,24], transparent:true };
 }
-for (const kind of ["swing","pick"]) for (const side of ["left","right"]) for (let frame=0;frame<4;frame++) {
+for (const kind of ["swing","pick","spear","spear-2","spear-3"]) for (const side of ["left","right"]) for (let frame=0;frame<4;frame++) {
   sekaiAssetCatalog[`fx.${kind}.${side}.${frame}`] = { path: `${terrain}${kind}-${side}-${frame}.png`, size:[24,24], transparent:true };
 }
 
